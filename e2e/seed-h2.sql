@@ -1,0 +1,18 @@
+INSERT INTO roles (role_name, description, created_at) VALUES ('USER', 'Standard application user', CURRENT_TIMESTAMP);
+INSERT INTO roles (role_name, description, created_at) VALUES ('ADMIN', 'Administrator with full management access', CURRENT_TIMESTAMP);
+INSERT INTO users (full_name, email, password_hash, phone, bio, is_active, email_verified, created_at, updated_at) VALUES ('LUMI Administrator','admin@lumi.local','$2b$10$uOiXa4ZxvCbMAvv5oniNmeHJA41e8WcqS0todIRkyf.0ADlYl/JxG','+92-300-0000000','Seeded demo administrator account.',1,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+INSERT INTO users (full_name, email, password_hash, phone, bio, is_active, email_verified, created_at, updated_at) VALUES ('Demo User','demo@lumi.local','$2b$10$uOiXa4ZxvCbMAvv5oniNmeHJA41e8WcqS0todIRkyf.0ADlYl/JxG','+92-300-0000001','Seeded demo standard user account.',1,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+INSERT INTO user_roles (user_id, role_id, assigned_at) SELECT u.user_id, r.role_id, CURRENT_TIMESTAMP FROM users u, roles r WHERE u.email='admin@lumi.local' AND r.role_name='ADMIN';
+INSERT INTO user_roles (user_id, role_id, assigned_at) SELECT u.user_id, r.role_id, CURRENT_TIMESTAMP FROM users u, roles r WHERE u.email='admin@lumi.local' AND r.role_name='USER';
+INSERT INTO user_roles (user_id, role_id, assigned_at) SELECT u.user_id, r.role_id, CURRENT_TIMESTAMP FROM users u, roles r WHERE u.email='demo@lumi.local' AND r.role_name='USER';
+INSERT INTO service_categories (name, slug, description, icon, display_order, is_active, created_at, updated_at) VALUES ('Technology','technology','Software, devices and digital tools.','Cpu',1,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+INSERT INTO service_categories (name, slug, description, icon, display_order, is_active, created_at, updated_at) VALUES ('Education','education','Learning resources and study guidance.','GraduationCap',2,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+INSERT INTO services (category_id, name, slug, short_desc, description, icon, availability, is_featured, is_active, view_count, created_at, updated_at)
+  SELECT category_id, 'Device Troubleshooting', 'device-troubleshooting', 'Diagnose common device problems.', 'Step-by-step help for common device and software problems.', 'Cpu', 'AVAILABLE', 1, 1, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM service_categories WHERE slug='technology';
+INSERT INTO services (category_id, name, slug, short_desc, description, icon, availability, is_featured, is_active, view_count, created_at, updated_at)
+  SELECT category_id, 'Study Planning', 'study-planning', 'Plan a study schedule.', 'Build a realistic study plan around your goals.', 'GraduationCap', 'AVAILABLE', 0, 1, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM service_categories WHERE slug='education';
+INSERT INTO faqs (service_id, question, answer, display_order, is_published, created_at, updated_at)
+  SELECT service_id, 'How do I start?', 'Open the service and describe your problem.', 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM services WHERE slug='device-troubleshooting';
+INSERT INTO announcements (title, body, audience, is_published, created_at, updated_at) VALUES ('Welcome to LUMI', 'LUMI is now available for all users.', 'ALL', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+INSERT INTO dialogflow_settings (language_code, fallback_message, escalation_enabled, escalation_message, context_lifespan, connection_status, webhook_enabled, updated_at)
+VALUES ('en','I am not sure I understood that. Could you rephrase, or ask me to connect you with support?',1,'I can create a support ticket so a human agent can help you.',5,'NOT_CONFIGURED',0,CURRENT_TIMESTAMP);

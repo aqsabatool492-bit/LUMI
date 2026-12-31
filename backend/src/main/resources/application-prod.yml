@@ -1,0 +1,30 @@
+# Production profile — activated with SPRING_PROFILES_ACTIVE=prod.
+# Every required value is a placeholder WITHOUT a default, so a missing
+# environment variable fails startup instead of silently using a local value.
+spring:
+  datasource:
+    url: ${LUMI_DB_URL}
+    username: ${LUMI_DB_USERNAME}
+    password: ${LUMI_DB_PASSWORD}
+  jpa:
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+
+lumi:
+  cors:
+    # Required: comma-separated list of real frontend origins. No localhost default.
+    allowed-origins: ${LUMI_CORS_ORIGINS}
+  jwt:
+    # Required: Base64-encoded secret, at least 256 bits (32 bytes).
+    secret: ${LUMI_JWT_SECRET}
+  password-reset:
+    # Required: https URL of the frontend reset page. No localhost default;
+    # ProductionConfigValidator rejects localhost and non-https values.
+    reset-link-base-url: ${LUMI_PASSWORD_RESET_LINK_BASE_URL}
+
+logging:
+  level:
+    root: INFO
+    com.lumi.assistant: INFO
+    org.hibernate.SQL: WARN

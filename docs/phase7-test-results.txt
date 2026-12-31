@@ -1,0 +1,33 @@
+shot 01_login
+shot 02_register
+shot 03_user_dashboard
+shot 04_assistant
+shot 05_services
+shot 06_tickets
+shot 07_history
+shot 08_feedback
+shot 09_profile
+shot 10_admin_analytics
+shot 11_admin_users
+shot 12_admin_content
+shot 13_admin_dialogflow
+shot 14_admin_tickets
+shot 15_admin_reports
+done
+EXIT_SHOTS=0
+PASS assistant returns a reply
+PASS ticket created
+PASS feedback created
+PASS service search returns a result
+PASS no console errors
+FAILURES: []
+EXIT_USER=0
+PASS admin tickets table has rows
+PASS admin content tabs render
+PASS admin dialogflow status renders
+PASS admin audit log table has rows
+PASS no console errors
+FAILURES: []
+EXIT_ADMIN=0
+mobile ok
+EXIT_MOBILE=0

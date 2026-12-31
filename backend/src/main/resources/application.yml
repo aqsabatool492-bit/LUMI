@@ -1,0 +1,103 @@
+
+spring:
+  application:
+    name: lumi-assistant
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  datasource:
+    url: ${LUMI_DB_URL:jdbc:oracle:thin:@//127.0.0.1:1521/orclpdb}
+    username: ${LUMI_DB_USERNAME:lumi_user}
+    password: ${LUMI_DB_PASSWORD:}
+    driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      pool-name: LumiHikariPool
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.OracleDialect
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+    show-sql: false
+
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+  # SMTP settings used by SmtpPasswordResetMailSender. Leave host blank to keep
+  # mail disabled (no reset token is issued while mail is not configured).
+  mail:
+    host: ${LUMI_MAIL_HOST:}
+    port: ${LUMI_MAIL_PORT:587}
+    username: ${LUMI_MAIL_USERNAME:}
+    password: ${LUMI_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${LUMI_MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${LUMI_MAIL_SMTP_STARTTLS:true}
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+lumi:
+  cors:
+    # No default: each profile must supply its own origins.
+    # dev -> application-dev.yml (http://localhost:5173)
+    # prod -> LUMI_CORS_ORIGINS (required, validated at startup)
+    allowed-origins: ${LUMI_CORS_ORIGINS:}
+  jwt:
+    # Base64-encoded secret, at least 256 bits. MUST be set via environment in real use.
+    secret: ${LUMI_JWT_SECRET:}
+    access-token-expiry-minutes: ${LUMI_JWT_EXPIRY_MINUTES:60}
+    refresh-token-expiry-days: ${LUMI_JWT_REFRESH_DAYS:7}
+    # Optional issuer (iss). Blank = no issuer claim/validation (backward compatible).
+    issuer: ${LUMI_JWT_ISSUER:}
+  rate-limit:
+    # In-memory, instance-local limiter (not distributed). Also rate limit at the edge.
+    enabled: ${LUMI_RATE_LIMIT_ENABLED:true}
+    auth-requests-per-window: ${LUMI_RATE_LIMIT_AUTH:20}
+    webhook-requests-per-window: ${LUMI_RATE_LIMIT_WEBHOOK:120}
+    window-seconds: ${LUMI_RATE_LIMIT_WINDOW_SECONDS:60}
+  dialogflow:
+    project-id: ${DIALOGFLOW_PROJECT_ID:}
+    credentials-path: ${GOOGLE_APPLICATION_CREDENTIALS:}
+    language-code: ${DIALOGFLOW_LANGUAGE_CODE:en}
+    webhook-secret: ${DIALOGFLOW_WEBHOOK_SECRET:}
+  password-reset:
+    # Token lifetime in minutes. Validated at startup: 1..1440 (24h).
+    expiry-minutes: ${LUMI_PASSWORD_RESET_EXPIRY_MINUTES:30}
+    # Base URL of the frontend reset page; the raw token is appended as ?token=.
+    # Must be an absolute http(s) URL. In the prod profile it must be https and
+    # must not point at localhost (checked by ProductionConfigValidator).
+    reset-link-base-url: ${LUMI_PASSWORD_RESET_LINK_BASE_URL:http://localhost:5173/reset-password}
+  mail:
+    enabled: ${LUMI_MAIL_ENABLED:false}
+    from: ${LUMI_MAIL_FROM:no-reply@lumi.local}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    root: INFO
+    com.lumi.assistant: INFO
+    org.hibernate.SQL: WARN
