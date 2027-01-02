@@ -1,11 +1,9 @@
-
 import { api } from './api';
 
 /** Conversation endpoints — mirrors ConversationController (/api/conversations). */
 export const conversationApi = {
   list: (params) => api.get('/conversations', params),
-  create: (title, domain = 'IT_SUPPORT') =>
-    api.post('/conversations', { title, domain }),
+  create: (title) => api.post('/conversations', title ? { title } : {}),
   get: (conversationId) => api.get(`/conversations/${conversationId}`),
   rename: (conversationId, title) =>
     api.patch(`/conversations/${conversationId}/title`, { title }),
