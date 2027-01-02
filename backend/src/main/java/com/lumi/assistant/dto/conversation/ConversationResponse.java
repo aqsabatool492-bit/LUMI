@@ -1,3 +1,4 @@
+
 package com.lumi.assistant.dto.conversation;
 
 import com.lumi.assistant.entity.Conversation;
@@ -9,6 +10,7 @@ public class ConversationResponse {
 
     private Long conversationId;
     private String title;
+    private String domain;
     private String sessionId;
     private Boolean saved;
     private Boolean archived;
@@ -23,6 +25,7 @@ public class ConversationResponse {
         ConversationResponse r = new ConversationResponse();
         r.conversationId = c.getConversationId();
         r.title = c.getTitle();
+        r.domain = c.getDomain();
         r.sessionId = c.getSessionId();
         r.saved = c.getSaved();
         r.archived = c.getArchived();
@@ -37,6 +40,7 @@ public class ConversationResponse {
 
     public Long getConversationId() { return conversationId; }
     public String getTitle() { return title; }
+    public String getDomain() { return domain; }
     public String getSessionId() { return sessionId; }
     public Boolean getSaved() { return saved; }
     public Boolean getArchived() { return archived; }

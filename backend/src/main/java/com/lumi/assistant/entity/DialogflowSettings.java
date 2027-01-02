@@ -1,3 +1,4 @@
+
 package com.lumi.assistant.entity;
 
 import jakarta.persistence.*;
@@ -99,7 +100,8 @@ public class DialogflowSettings {
     private LocalDateTime updatedAt;
 
     /** DB-managed constant 'Y' — read-only in JPA. */
-    @Column(name = "singleton_key", insertable = false, updatable = false)
+    @Column(name = "singleton_key", columnDefinition = "CHAR(1)",
+            insertable = false, updatable = false)
     private String singletonKey;
 
     @PrePersist

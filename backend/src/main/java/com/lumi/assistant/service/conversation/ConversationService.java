@@ -1,3 +1,4 @@
+
 package com.lumi.assistant.service.conversation;
 
 import com.lumi.assistant.common.ResourceNotFoundException;
@@ -35,17 +36,8 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 
-/**
- * Conversation and message business logic (Phase 3C).
- *
- * <p>Every read/mutation is scoped to the authenticated user id; another user's
- * conversation is reported as not found (never forbidden) so ids cannot be
- * probed. Assistant replies come from the server-side {@link DialogflowClient}
- * only — the browser never talks to Google. When Dialogflow is not configured
- * the service stores an explicit "assistant unavailable" fallback message and
- * never fabricates an answer.</p>
- */
 @Service
 public class ConversationService {
 
@@ -55,16 +47,21 @@ public class ConversationService {
     private static final String MODULE = "CONVERSATION";
     private static final String SENDER_USER = "USER";
     private static final String SENDER_ASSISTANT = "ASSISTANT";
-    private static final String SENDER_SYSTEM = "SYSTEM";
 
-    /** Stored when Dialogflow is not configured — never a fabricated answer. */
     static final String NOT_CONFIGURED_MESSAGE =
             "The assistant is not available right now: Dialogflow is not configured on the server. "
             + "Please try again later or contact support.";
 
-    /** Stored when the Dialogflow call fails at the transport level. */
     static final String CALL_FAILED_MESSAGE =
             "The assistant could not be reached right now. Please try again in a moment.";
+
+    private static final String DOMAIN_MISMATCH_MESSAGE =
+            "That question appears to belong to a different service domain. "
+            + "Please select the appropriate domain and start a new conversation.";
+
+    private static final String UNKNOWN_INTENT_MESSAGE =
+            "I could not identify a suitable response in this service domain. "
+            + "Please rephrase your question or try a different question.";
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
@@ -94,17 +91,26 @@ public class ConversationService {
     public ConversationResponse create(Long userId, CreateConversationRequest req, AuditActor actor) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+
         Conversation c = new Conversation();
         c.setUser(user);
         c.setSessionId(generateSessionId());
+
         String title = req == null ? null : req.getTitle();
         c.setTitle(title == null || title.isBlank() ? "New conversation" : title.trim());
+
+        String domain = req == null ? null : req.getDomain();
+        c.setDomain(normalizeDomain(domain));
+
         c.setSaved(Boolean.FALSE);
         c.setArchived(Boolean.FALSE);
         c.setMessageCount(0);
+
         c = conversationRepository.save(c);
+
         auditService.success(actor, "CONVERSATION_CREATE", MODULE, "Conversation",
                 c.getConversationId(), "Started a conversation");
+
         return ConversationResponse.from(c);
     }
 
@@ -124,12 +130,16 @@ public class ConversationService {
     @Transactional
     public ConversationResponse rename(Long userId, Long conversationId, String title, AuditActor actor) {
         Conversation c = requireOwned(userId, conversationId);
+
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("Title is required");
         }
+
         c.setTitle(title.trim().length() > 200 ? title.trim().substring(0, 200) : title.trim());
+
         auditService.success(actor, "CONVERSATION_RENAME", MODULE, "Conversation",
                 conversationId, "Renamed a conversation");
+
         return ConversationResponse.from(c);
     }
 
@@ -137,9 +147,11 @@ public class ConversationService {
     public ConversationResponse setArchived(Long userId, Long conversationId, boolean archived, AuditActor actor) {
         Conversation c = requireOwned(userId, conversationId);
         c.setArchived(archived);
+
         auditService.success(actor, archived ? "CONVERSATION_ARCHIVE" : "CONVERSATION_UNARCHIVE",
                 MODULE, "Conversation", conversationId,
                 archived ? "Archived a conversation" : "Restored a conversation");
+
         return ConversationResponse.from(c);
     }
 
@@ -147,9 +159,11 @@ public class ConversationService {
     public ConversationResponse setSaved(Long userId, Long conversationId, boolean saved, AuditActor actor) {
         Conversation c = requireOwned(userId, conversationId);
         c.setSaved(saved);
+
         auditService.success(actor, saved ? "CONVERSATION_SAVE" : "CONVERSATION_UNSAVE",
                 MODULE, "Conversation", conversationId,
                 saved ? "Saved a conversation" : "Removed a conversation from saved");
+
         return ConversationResponse.from(c);
     }
 
@@ -159,19 +173,21 @@ public class ConversationService {
         Conversation c = requireOwned(userId, conversationId);
         c.setRating(req.getRating());
         c.setRatingComment(req.getComment() == null ? null : req.getComment().trim());
+
         auditService.success(actor, "CONVERSATION_RATE", MODULE, "Conversation",
                 conversationId, "Rated a conversation");
+
         return ConversationResponse.from(c);
     }
 
     @Transactional
     public void delete(Long userId, Long conversationId, AuditActor actor) {
         Conversation c = requireOwned(userId, conversationId);
-        // Messages and tickets reference the conversation; remove the messages
-        // and detach any ticket link first so the delete never violates a FK.
+
         messageRepository.deleteByConversationId(conversationId);
         ticketRepository.detachConversation(conversationId);
         conversationRepository.delete(c);
+
         auditService.success(actor, "CONVERSATION_DELETE", MODULE, "Conversation",
                 conversationId, "Deleted a conversation");
     }
@@ -181,20 +197,17 @@ public class ConversationService {
     @Transactional(readOnly = true)
     public PageResponse<MessageResponse> listMessages(Long userId, Long conversationId, int page, int size) {
         requireOwned(userId, conversationId);
+
         Pageable pageable = PageRequest.of(Math.max(page, 0),
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 Sort.by(Sort.Direction.ASC, "createdAt"));
+
         Page<Message> result =
                 messageRepository.findByConversationConversationIdOrderByCreatedAtAsc(conversationId, pageable);
+
         return PageResponse.of(result, MessageResponse::from);
     }
 
-    /**
-     * Persists the user's message, asks Dialogflow for a reply and persists the
-     * assistant's message. The assistant reply is never fabricated: when
-     * Dialogflow is not configured or the call fails, an explicit fallback
-     * message is stored and flagged as a fallback.
-     */
     @Transactional
     public MessageResponse sendMessage(Long userId, Long conversationId,
                                        SendMessageRequest req, AuditActor actor) {
@@ -214,25 +227,45 @@ public class ConversationService {
 
         try {
             DialogflowResult result = dialogflowClient.detectIntent(c.getSessionId(), text);
-            String reply = result.fulfillmentText();
-            if (reply == null || reply.isBlank()) {
-                reply = "I did not have a response for that. Could you rephrase?";
+
+            String intentName = result.intentName();
+
+            if (!isIntentAllowed(c.getDomain(), intentName)) {
+                log.info("Rejected Dialogflow intent '{}' for domain '{}' in conversation {}",
+                        intentName, c.getDomain(), conversationId);
+
+                assistantMessage.setContent(
+                        isKnownIntent(intentName)
+                                ? DOMAIN_MISMATCH_MESSAGE
+                                : UNKNOWN_INTENT_MESSAGE
+                );
+                assistantMessage.setIntentName(intentName);
+                assistantMessage.setConfidence(BigDecimal.valueOf(result.confidence())
+                        .setScale(4, RoundingMode.HALF_UP));
+                assistantMessage.setFallback(Boolean.TRUE);
+            } else {
+                String reply = result.fulfillmentText();
+                if (reply == null || reply.isBlank()) {
+                    reply = "I did not have a response for that. Could you rephrase?";
+                }
+
+                assistantMessage.setContent(reply);
+                assistantMessage.setIntentName(intentName);
+                assistantMessage.setConfidence(BigDecimal.valueOf(result.confidence())
+                        .setScale(4, RoundingMode.HALF_UP));
+                assistantMessage.setFallback(result.fallback());
             }
-            assistantMessage.setContent(reply);
-            assistantMessage.setIntentName(result.intentName());
-            assistantMessage.setConfidence(BigDecimal.valueOf(result.confidence())
-                    .setScale(4, RoundingMode.HALF_UP));
-            assistantMessage.setFallback(result.fallback());
+
         } catch (DialogflowNotConfiguredException ex) {
             assistantMessage.setContent(NOT_CONFIGURED_MESSAGE);
             assistantMessage.setFallback(Boolean.TRUE);
+
         } catch (DialogflowCallException ex) {
             log.warn("Dialogflow call failed for conversation {}: {}", conversationId, ex.getMessage());
             assistantMessage.setContent(CALL_FAILED_MESSAGE);
             assistantMessage.setFallback(Boolean.TRUE);
+
         } catch (RuntimeException ex) {
-            // Any unexpected client failure must still preserve the user's
-            // message and return an explicit fallback — never a fabricated answer.
             log.warn("Unexpected Dialogflow failure for conversation {}: {}",
                     conversationId, ex.getClass().getSimpleName());
             assistantMessage.setContent(CALL_FAILED_MESSAGE);
@@ -243,16 +276,122 @@ public class ConversationService {
 
         c.setMessageCount((c.getMessageCount() == null ? 0 : c.getMessageCount()) + 2);
         c.setLastMessageAt(LocalDateTime.now());
-        if ("New conversation".equals(c.getTitle()) && text.length() > 0) {
+
+        if ("New conversation".equals(c.getTitle()) && !text.isEmpty()) {
             c.setTitle(text.length() > 60 ? text.substring(0, 60) : text);
         }
 
         auditService.success(actor, "MESSAGE_SEND", MODULE, "Conversation",
                 conversationId, "Sent a message to the assistant");
+
         return MessageResponse.from(assistantMessage);
     }
 
+    // --------------------------------------------------------- domain validation
+
+    private static boolean isIntentAllowed(String domain, String intentName) {
+        if (intentName == null || intentName.isBlank()) {
+            return false;
+        }
+
+        String intent = intentName.trim().toLowerCase(Locale.ROOT);
+        String selectedDomain = normalizeDomain(domain);
+
+        // Common intents available in every domain.
+        if (intent.equals("default welcome intent")
+                || intent.equals("default fallback intent")
+                || intent.equals("greeting")
+                || intent.equals("goodbye")
+                || intent.startsWith("emergency.")
+                || intent.startsWith("safety.")
+                || intent.startsWith("welfare.")) {
+            return true;
+        }
+
+        // Domain-specific fallback intents.
+        if (intent.equals("fallback - banking")) {
+            return "BANKING_PAYMENTS".equals(selectedDomain);
+        }
+        if (intent.equals("fallback - citizen services")) {
+            return "CITIZEN_SERVICES".equals(selectedDomain);
+        }
+        if (intent.equals("fallback - education")) {
+            return "UNIVERSITY_SERVICES".equals(selectedDomain);
+        }
+        if (intent.equals("fallback - it support")) {
+            return "IT_SUPPORT".equals(selectedDomain);
+        }
+
+        switch (selectedDomain) {
+            case "CITIZEN_SERVICES":
+                return startsWithAny(intent,
+                        "bill.", "birth.", "cnic.", "complaint.", "domicile.",
+                        "license.", "office.", "passport.", "police.");
+
+            case "UNIVERSITY_SERVICES":
+                return intent.startsWith("edu.");
+
+            case "IT_SUPPORT":
+                return intent.startsWith("it.");
+
+            case "BANKING_PAYMENTS":
+                return intent.startsWith("bank.");
+
+            default:
+                return false;
+        }
+    }
+
+    private static boolean isKnownIntent(String intentName) {
+        if (intentName == null || intentName.isBlank()) {
+            return false;
+        }
+
+        String intent = intentName.trim().toLowerCase(Locale.ROOT);
+
+        return intent.startsWith("bill.")
+                || intent.startsWith("birth.")
+                || intent.startsWith("cnic.")
+                || intent.startsWith("complaint.")
+                || intent.startsWith("domicile.")
+                || intent.startsWith("license.")
+                || intent.startsWith("office.")
+                || intent.startsWith("passport.")
+                || intent.startsWith("police.")
+                || intent.startsWith("edu.")
+                || intent.startsWith("it.")
+                || intent.startsWith("bank.");
+    }
+
+    private static boolean startsWithAny(String value, String... prefixes) {
+        for (String prefix : prefixes) {
+            if (value.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------------- helpers
+
+    private static String normalizeDomain(String domain) {
+        if (domain == null || domain.isBlank()) {
+            return "IT_SUPPORT";
+        }
+
+        String normalized = domain.trim().toUpperCase(Locale.ROOT);
+
+        if (!List.of(
+                "CITIZEN_SERVICES",
+                "UNIVERSITY_SERVICES",
+                "IT_SUPPORT",
+                "BANKING_PAYMENTS"
+        ).contains(normalized)) {
+            throw new IllegalArgumentException("Invalid conversation domain");
+        }
+
+        return normalized;
+    }
 
     private Conversation requireOwned(Long userId, Long conversationId) {
         return conversationRepository.findByConversationIdAndUserUserId(conversationId, userId)

@@ -1,3 +1,4 @@
+
 package com.lumi.assistant.entity;
 
 import jakarta.persistence.*;
@@ -19,6 +20,9 @@ public class Conversation {
 
     @Column(name = "title", nullable = false, length = 200)
     private String title = "New conversation";
+
+    @Column(name = "domain", nullable = false, length = 40)
+    private String domain = "IT_SUPPORT";
 
     @Column(name = "session_id", nullable = false, length = 120, unique = true)
     private String sessionId;
@@ -53,13 +57,16 @@ public class Conversation {
         if (createdAt == null) createdAt = now;
         if (updatedAt == null) updatedAt = now;
         if (title == null) title = "New conversation";
+        if (domain == null) domain = "IT_SUPPORT";
         if (saved == null) saved = Boolean.FALSE;
         if (archived == null) archived = Boolean.FALSE;
         if (messageCount == null) messageCount = 0;
     }
 
     @PreUpdate
-    void onUpdate() { updatedAt = LocalDateTime.now(); }
+    void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
 
     public Long getConversationId() { return conversationId; }
     public void setConversationId(Long conversationId) { this.conversationId = conversationId; }
@@ -69,6 +76,9 @@ public class Conversation {
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
+
+    public String getDomain() { return domain; }
+    public void setDomain(String domain) { this.domain = domain; }
 
     public String getSessionId() { return sessionId; }
     public void setSessionId(String sessionId) { this.sessionId = sessionId; }

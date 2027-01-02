@@ -1,4 +1,6 @@
+
 import { useEffect, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import Card from '../../components/ui/Card';
 import Field from '../../components/ui/Field';
@@ -77,14 +79,10 @@ export default function ProfilePage() {
         ) : (
           <>
             {error && (
-              <Alert variant="error" className="lumi-field">
-                {error}
-              </Alert>
+              <Alert variant="error" className="lumi-field">{error}</Alert>
             )}
             {success && (
-              <Alert variant="success" className="lumi-field">
-                {success}
-              </Alert>
+              <Alert variant="success" className="lumi-field">{success}</Alert>
             )}
             <form onSubmit={handleSubmit} noValidate>
               <Field label="Email">
@@ -122,9 +120,7 @@ export default function ProfilePage() {
                   onChange={update('avatarUrl')}
                 />
               </Field>
-              <Button type="submit" loading={saving}>
-                Save changes
-              </Button>
+              <Button type="submit" loading={saving}>Save changes</Button>
             </form>
           </>
         )}
@@ -132,6 +128,46 @@ export default function ProfilePage() {
 
       <ChangePasswordCard />
     </>
+  );
+}
+
+function PasswordInput({ id, value, onChange, autoComplete, invalid }) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <input
+        id={id}
+        type={visible ? 'text' : 'password'}
+        autoComplete={autoComplete}
+        className={`lumi-input ${invalid ? 'is-invalid' : ''}`}
+        style={{ paddingRight: 46 }}
+        value={value}
+        onChange={onChange}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        title={visible ? 'Hide password' : 'Show password'}
+        style={{
+          position: 'absolute',
+          right: 10,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          border: 'none',
+          background: 'transparent',
+          color: 'var(--text-muted, #6b7280)',
+          cursor: 'pointer',
+          padding: 5,
+        }}
+      >
+        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
+    </div>
   );
 }
 
@@ -149,6 +185,7 @@ function ChangePasswordCard() {
     setError('');
     setSuccess('');
     setFieldErrors({});
+
     if (!form.currentPassword || !form.newPassword) {
       setFieldErrors({
         currentPassword: form.currentPassword ? undefined : 'Current password is required',
@@ -156,10 +193,12 @@ function ChangePasswordCard() {
       });
       return;
     }
+
     if (form.newPassword !== form.confirm) {
       setFieldErrors({ confirm: 'Passwords do not match' });
       return;
     }
+
     setSaving(true);
     try {
       await userApi.changePassword(form.currentPassword, form.newPassword);
@@ -176,50 +215,42 @@ function ChangePasswordCard() {
   return (
     <Card style={{ maxWidth: 620 }}>
       <h3 style={{ marginTop: 0 }}>Change password</h3>
-      {error && (
-        <Alert variant="error" className="lumi-field">
-          {error}
-        </Alert>
-      )}
-      {success && (
-        <Alert variant="success" className="lumi-field">
-          {success}
-        </Alert>
-      )}
+
+      {error && <Alert variant="error" className="lumi-field">{error}</Alert>}
+      {success && <Alert variant="success" className="lumi-field">{success}</Alert>}
+
       <form onSubmit={submit} noValidate>
         <Field label="Current password" htmlFor="pw-current" error={fieldErrors.currentPassword}>
-          <input
+          <PasswordInput
             id="pw-current"
-            type="password"
             autoComplete="current-password"
-            className={`lumi-input ${fieldErrors.currentPassword ? 'is-invalid' : ''}`}
             value={form.currentPassword}
             onChange={update('currentPassword')}
+            invalid={fieldErrors.currentPassword}
           />
         </Field>
+
         <Field label="New password" htmlFor="pw-new" error={fieldErrors.newPassword}>
-          <input
+          <PasswordInput
             id="pw-new"
-            type="password"
             autoComplete="new-password"
-            className={`lumi-input ${fieldErrors.newPassword ? 'is-invalid' : ''}`}
             value={form.newPassword}
             onChange={update('newPassword')}
+            invalid={fieldErrors.newPassword}
           />
         </Field>
+
         <Field label="Confirm new password" htmlFor="pw-confirm" error={fieldErrors.confirm}>
-          <input
+          <PasswordInput
             id="pw-confirm"
-            type="password"
             autoComplete="new-password"
-            className={`lumi-input ${fieldErrors.confirm ? 'is-invalid' : ''}`}
             value={form.confirm}
             onChange={update('confirm')}
+            invalid={fieldErrors.confirm}
           />
         </Field>
-        <Button type="submit" loading={saving}>
-          Change password
-        </Button>
+
+        <Button type="submit" loading={saving}>Change password</Button>
       </form>
     </Card>
   );
